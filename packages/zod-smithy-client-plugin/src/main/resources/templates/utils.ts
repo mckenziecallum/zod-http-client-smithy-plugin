@@ -10,9 +10,13 @@ function normalizeHeaders(headers: Record<string, string>): Record<string, strin
   return Object.fromEntries(Object.entries(headers).map(([key, value]) => [key.toLowerCase(), value]));
 }
 
+function isBodylessSuccess(status: number): boolean {
+  return status === 204 || status === 205;
+}
+
 export function fromAxios(response: AxiosResponse): RawResponse {
   return {
-    body: response.data,
+    body: isBodylessSuccess(response.status) ? {} : response.data,
     headers: normalizeHeaders(response.headers as Record<string, string>),
     statusCode: response.status,
   };
@@ -22,7 +26,7 @@ export async function fromFetch(response: Response): Promise<RawResponse> {
   const headers: Record<string, string> = {};
   response.headers.forEach((value, key) => { headers[key.toLowerCase()] = value; });
   return {
-    body: await response.json(),
+    body: isBodylessSuccess(response.status) ? {} : await response.json(),
     headers,
     statusCode: response.status,
   };
