@@ -9,6 +9,27 @@ service ExampleService {
     operations: [GetItem, Upload, GetContent, InspectBindings, CreateGeneration]
 }
 
+service BodylessService {
+    version: "1.0"
+    operations: [Complete, Reset]
+}
+
+@http(method: "POST", uri: "/complete", code: 204)
+operation Complete {
+    output: CompleteOutput
+}
+
+structure CompleteOutput {}
+
+@http(method: "POST", uri: "/reset", code: 205)
+operation Reset {
+    output := {
+        @required
+        @httpHeader("X-Request-ID")
+        requestId: String
+    }
+}
+
 @http(method: "POST", uri: "/matches/{matchId}/events", code: 200)
 operation Upload {
     input := {

@@ -4,6 +4,7 @@ import { serve } from "@hono/node-server";
 import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
 import { createAxiosClient, createFetchClient, CreateGenerationOutput, GetContentInput, fromAxios, fromFetch, InspectBindingsInput, MissingSequence } from "../build/generated/client/index.js";
+import { createAxiosClient as createBodylessAxiosClient, createFetchClient as createBodylessFetchClient } from "../build/generated/client/bodyless/index.js";
 import { createHonoRouter, type HonoHandlers } from "../build/generated/hono/index.js";
 import { handlers } from "./full-stack-handlers.js";
 
@@ -25,10 +26,16 @@ const app = createHonoRouter({
 });
 const svg = '<svg xmlns="http://www.w3.org/2000/svg"><text>content</text></svg>';
 app.get('/downloads/:contentId', (c) => c.body(svg, 200, { 'Content-Type': 'image/svg+xml' }));
+app.post('/complete', (c) => c.body(null, 204));
+app.post('/reset', (c) => c.body(null, 205, { 'X-Request-ID': 'reset-123' }));
 const server = serve({
   async fetch(request) {
+    const { pathname } = new URL(request.url);
+    if (pathname === "/items/malformed-response") {
+      return new Response("{", { headers: { "Content-Type": "application/json" } });
+    }
     // Exercise client validation against a peer that omits a required wire header.
-    if (new URL(request.url).pathname === "/generations") {
+    if (pathname === "/generations") {
       const input = await request.clone().json() as { id: string };
       if (input.id === "missing-response-header") {
         return Response.json({ id: input.id }, { status: 202 });
@@ -98,7 +105,18 @@ try {
   assert.equal(generationResponse.headers.get("X-Trace-ID"), null);
   assert.deepEqual(await generationResponse.json(), { id: "gen_123" });
 
-  const axiosClient = createAxiosClient(axios.create({ baseURL: baseUrl }));
+  const axiosInstance = axios.create({ baseURL: baseUrl });
+  const axiosClient = createAxiosClient(axiosInstance);
+  for (const api of [createBodylessFetchClient(baseUrl), createBodylessAxiosClient(axiosInstance)]) {
+    assert.deepEqual(await api.complete({}), { statusCode: 204 });
+    assert.deepEqual(await api.reset({}), { requestId: 'reset-123', statusCode: 205 });
+  }
+  for (const path of ['/complete', '/reset']) {
+    assert.deepEqual(fromAxios(await axiosInstance.post(path)).body, {});
+  }
+  await assert.rejects(client.getItem({ itemId: 'malformed-response' }), SyntaxError);
+  await assert.rejects(axiosClient.getItem({ itemId: 'malformed-response' }), z.ZodError);
+
   for (const api of [client, axiosClient]) {
     assert.deepEqual(await api.createGeneration({ id: "gen_123" }), {
       id: "gen_123",

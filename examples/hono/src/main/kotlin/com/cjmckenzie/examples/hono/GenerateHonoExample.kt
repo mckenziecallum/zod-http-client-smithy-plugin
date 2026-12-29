@@ -48,7 +48,15 @@ fun main(args: Array<String>) {
             .build()
 
     ZodHonoSmithyPlugin().execute(honoContext)
-    ZodHttpClientSmithyPlugin().execute(clientContext)
+    val clientPlugin = ZodHttpClientSmithyPlugin()
+    clientPlugin.execute(clientContext)
+    clientPlugin.execute(
+        PluginContext.builder()
+            .model(model)
+            .fileManifest(FileManifest.create(clientOutputDir.resolve("bodyless")))
+            .settings(clientSettings.withMember("service", Node.from("com.example.hono#BodylessService")))
+            .build(),
+    )
     KotlinCodegenPlugin().execute(
         PluginContext.builder()
             .model(model)
