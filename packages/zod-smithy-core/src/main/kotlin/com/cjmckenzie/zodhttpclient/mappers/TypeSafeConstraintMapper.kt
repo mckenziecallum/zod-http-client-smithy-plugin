@@ -66,6 +66,10 @@ class TypeSafeConstraintMapper {
                 else -> return this
             }
 
+        if (targetShape.type == ShapeType.MAP) {
+            return ZodType.RecordLength(this, trait.min.orElse(null), trait.max.orElse(null))
+        }
+
         return this.applyMinConstraint(trait.min)
             .applyMaxConstraint(trait.max)
     }

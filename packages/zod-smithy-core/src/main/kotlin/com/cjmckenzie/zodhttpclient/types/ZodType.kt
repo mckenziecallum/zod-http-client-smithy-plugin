@@ -133,6 +133,21 @@ sealed class ZodType {
         override fun getChildTypes(): List<ZodType> = listOf(baseType)
     }
 
+    data class RecordLength(val baseType: ZodType, val min: Long?, val max: Long?) : ZodType() {
+        override fun render(): String =
+            buildString {
+                append(baseType.render())
+                if (min != null) {
+                    append(".refine((v) => Object.keys(v).length >= $min, 'Map has too few entries (minimum: $min)')")
+                }
+                if (max != null) {
+                    append(".refine((v) => Object.keys(v).length <= $max, 'Map has too many entries (maximum: $max)')")
+                }
+            }
+
+        override fun getChildTypes(): List<ZodType> = listOf(baseType)
+    }
+
     data class Regex(val baseType: ZodType, val pattern: String, val message: String?) : ZodType() {
         override fun render(): String =
             if (message != null) {
