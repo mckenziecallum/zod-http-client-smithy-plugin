@@ -36,6 +36,13 @@ operation Upload {
         bodyCount: Integer
 
         bodyEnabled: Boolean
+
+        attributes: Attributes
+
+        @length(max: 1)
+        limitedAttributes: Attributes
+
+        attributeGroups: AttributeGroups
     }
 
     output := {
@@ -59,6 +66,16 @@ operation Upload {
 
 list EventList {
     member: String
+}
+
+@length(min: 1, max: 2)
+map Attributes {
+    key: String
+    value: String
+}
+
+list AttributeGroups {
+    member: Attributes
 }
 
 @http(method: "GET", uri: "/items/{itemId}", code: 200)

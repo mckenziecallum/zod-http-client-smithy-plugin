@@ -46,20 +46,25 @@ class TypeSafeMapper(
     private fun generateListType(
         model: Model,
         listShape: ListShape,
-    ): ZodType =
-        model.getShape(listShape.member.target)
-            .mapIfPresent { memberShape ->
-                ZodTypes.array(mapShapeToZodType(model, memberShape))
-            } ?: ZodTypes.array(ZodTypes.unknown())
+    ): ZodType = ZodTypes.array(mapNestedMemberType(model, listShape.member) ?: ZodTypes.unknown())
 
     private fun generateMapType(
         model: Model,
         mapShape: MapShape,
-    ): ZodType =
-        model.getShape(mapShape.value.target)
-            .mapIfPresent { valueShape ->
-                ZodTypes.record(mapShapeToZodType(model, valueShape))
-            } ?: ZodTypes.record(ZodTypes.unknown())
+    ): ZodType = ZodTypes.record(mapNestedMemberType(model, mapShape.value) ?: ZodTypes.unknown())
+
+    private fun mapNestedMemberType(
+        model: Model,
+        member: MemberShape,
+    ): ZodType? =
+        model.getShape(member.target).mapIfPresent { targetShape ->
+            val baseType = mapShapeToZodType(model, targetShape)
+            if (targetShape.isMapShape) {
+                constraintMapper.applyFieldLevelConstraints(baseType, member, targetShape)
+            } else {
+                baseType
+            }
+        }
 
     private fun generateEnumType(shape: Shape): ZodType =
         when {
@@ -116,10 +121,7 @@ class TypeSafeMapper(
     ): ZodType {
         val variants =
             union.allMembers.mapNotNull { (memberName, member) ->
-                model.getShape(member.target)
-                    .mapIfPresent { memberShape ->
-                        ZodTypes.obj(memberName to mapShapeToZodType(model, memberShape))
-                    }
+                mapNestedMemberType(model, member)?.let { ZodTypes.obj(memberName to it) }
             }
 
         return when {

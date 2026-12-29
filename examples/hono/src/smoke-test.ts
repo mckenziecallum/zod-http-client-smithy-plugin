@@ -3,7 +3,27 @@ import { z } from 'zod';
 
 import test from 'node:test';
 import { handlers as fullStackHandlers } from './full-stack-handlers.js';
+import { UploadInput } from '../build/generated/client/UploadInput.js';
 import { createHonoRouter, type HonoHandlers } from '../build/generated/hono/index.js';
+
+test('generated schemas enforce the number of map entries', () => {
+  const input = { matchId: 'match', requestId: 'req', tenantId: 'tenant', events: ['event'] };
+  const oneEntry = { first: 'value' };
+  const twoEntries = { ...oneEntry, second: 'value' };
+
+  assert.equal(UploadInput.safeParse(input).success, true);
+  assert.equal(UploadInput.safeParse({ ...input, attributes: {} }).success, false);
+  assert.equal(UploadInput.safeParse({ ...input, attributes: oneEntry }).success, true);
+  assert.equal(UploadInput.safeParse({ ...input, attributes: twoEntries }).success, true);
+  assert.equal(UploadInput.safeParse({ ...input, attributes: { ...twoEntries, third: 'value' } }).success, false);
+
+  assert.equal(UploadInput.safeParse({ ...input, limitedAttributes: {} }).success, true);
+  assert.equal(UploadInput.safeParse({ ...input, limitedAttributes: oneEntry }).success, true);
+  assert.equal(UploadInput.safeParse({ ...input, limitedAttributes: twoEntries }).success, false);
+
+  assert.equal(UploadInput.safeParse({ ...input, attributeGroups: [oneEntry, twoEntries] }).success, true);
+  assert.equal(UploadInput.safeParse({ ...input, attributeGroups: [{}] }).success, false);
+});
 
 const handlers: HonoHandlers = {
   getContent: fullStackHandlers.getContent,
